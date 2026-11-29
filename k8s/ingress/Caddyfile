@@ -137,6 +137,19 @@ import mode.caddy
 	}
 }
 
+# Apps that send these headers themselves: Caddy writes each one only when the app did not.
+# Without the `?`, a response carried both copies, and a route's stricter Referrer-Policy
+# (RocketEase's /r/ links send no-referrer) sat next to Caddy's weaker one.
+(app_headers) {
+	import edge_request
+	header {
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "SAMEORIGIN"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
+
 # Tenant sites and tenant zones: HSTS on the exact host only, never a customer's other subdomains.
 (tenant_headers) {
 	import edge_request
@@ -902,7 +915,7 @@ import mode.caddy
 # certificate, and reads exactly like a routing bug.
 {$SX_SCHEME:https}://rocketease.com {
 	import tls_policy
-	import security_headers
+	import app_headers
 	reverse_proxy web.rocketease.svc.cluster.local:80
 }
 
@@ -925,7 +938,7 @@ import mode.caddy
 # scheme is http and the port is not 443.
 {$SX_SCHEME:https}://app.rocketease.com {
 	import tls_policy
-	import security_headers
+	import app_headers
 	reverse_proxy platform.rocketease.svc.cluster.local:80 {
 		header_up X-Forwarded-Port {http.request.port}
 	}
