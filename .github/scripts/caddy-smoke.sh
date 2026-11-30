@@ -32,8 +32,20 @@ http://piggles.localhost:18080 {
 	import piggles_headers
 	reverse_proxy 127.0.0.1:18081
 }
+http://:18082 {
+	header Referrer-Policy "no-referrer"
+	respond "app"
+}
 http://tenant.localhost:18080 {
 	import tenant_headers
+	reverse_proxy 127.0.0.1:18081
+}
+http://app.localhost:18080 {
+	import app_headers
+	reverse_proxy 127.0.0.1:18082
+}
+http://bare.localhost:18080 {
+	import app_headers
 	reverse_proxy 127.0.0.1:18081
 }
 EOF
@@ -51,6 +63,8 @@ HEADERS=$(curl -s -D - -o "$WORK/body" -H 'Host: piggles.localhost' -H 'Accept-E
   -H 'X-Middleware-Subrequest: middleware:middleware' -H 'X-Client-IP: 6.6.6.6' -H "X-Pad: $PAD" http://127.0.0.1:18080/ | tr -d '\r')
 BODY=$(gzip -dc "$WORK/body")
 TENANT=$(curl -s -D - -o /dev/null -H 'Host: tenant.localhost' http://127.0.0.1:18080/ | tr -d '\r')
+APP=$(curl -s -D - -o /dev/null -H 'Host: app.localhost' http://127.0.0.1:18080/ | tr -d '\r')
+BARE=$(curl -s -D - -o /dev/null -H 'Host: bare.localhost' http://127.0.0.1:18080/ | tr -d '\r')
 
 fail() { echo "caddy-smoke: $1" >&2; exit 1; }
 grep -qi '^content-encoding: gzip' <<<"$HEADERS" || fail 'text response was not compressed'
@@ -60,4 +74,7 @@ grep -qi '^content-security-policy-report-only:' <<<"$HEADERS" || fail 'Piggles 
 grep -q 'sub=\[\]' <<<"$BODY" || fail 'x-middleware-subrequest reached the upstream'
 grep -q 'ip=\[127.0.0.1\]' <<<"$BODY" || fail 'a client-sent X-Client-IP reached the upstream'
 grep -qi '^strict-transport-security: max-age=31536000$' <<<"$TENANT" || fail 'tenant HSTS must not include subdomains'
-echo 'caddy-smoke: Caddyfile valid; compression, header strip, HSTS, framing and CSP all hold.'
+[ "$(grep -ci '^referrer-policy:' <<<"$APP")" = 1 ] || fail 'app_headers sent a second Referrer-Policy'
+grep -qi '^referrer-policy: no-referrer$' <<<"$APP" || fail "app_headers replaced the app's own Referrer-Policy"
+grep -qi '^x-frame-options: SAMEORIGIN' <<<"$BARE" || fail 'app_headers did not fill in a header the app left out'
+echo 'caddy-smoke: Caddyfile valid; compression, header strip, HSTS, framing, CSP and app defaults all hold.'
