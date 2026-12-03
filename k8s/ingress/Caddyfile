@@ -1010,6 +1010,10 @@ import mode.caddy
 # /.well-known/oauth-protected-resource[/mcp] here, then the authorization
 # server's metadata. Cloud answers both for this name because it runs with
 # WIZELENS_CLOUD_MCP_URL=https://mcp.wizelens.com.
+#
+# STORE PROOFS pass through too: ChatGPT, Gemini (Google Connected Apps) and Glama
+# prove we own this name by fetching one file from /.well-known/ on it, which
+# Cloud serves from WIZELENS_CLOUD_STORE_PROOFS (200, no redirect; 404 if unset).
 {$SX_SCHEME:https}://mcp.wizelens.com {
 	import tls_policy
 	import security_headers
@@ -1020,6 +1024,10 @@ import mode.caddy
 	}
 	@oauth path /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/*
 	handle @oauth {
+		import wizelens_cloud
+	}
+	@proofs path /.well-known/openai-apps-challenge /.well-known/google-connected-apps /.well-known/glama.json
+	handle @proofs {
 		import wizelens_cloud
 	}
 	handle {
