@@ -467,6 +467,50 @@ resource "cloudflare_record" "sparx_email_mailgun_tracking" {
   comment         = "Mailgun open/click tracking CNAME"
 }
 
+# Resend sends the platform mail from 2026-12: sparx at noreply@sparx.email, Piggles at noreply@piggles.email.
+# Values come from the Resend domains (sparx.email c1626ca5, piggles.email 97b06392). They sit on names
+# Mailgun does not use, so each root SPF stays single. The sparx.email ones were first added by hand;
+# allow_overwrite adopts them, as the values match.
+data "cloudflare_zone" "piggles_email" {
+  count = var.cloudflare_enabled ? 1 : 0
+  name  = "piggles.email"
+}
+
+locals {
+  resend_zone_ids = var.cloudflare_enabled ? {
+    "sparx.email"   = data.cloudflare_zone.sparx_email[0].id
+    "piggles.email" = data.cloudflare_zone.piggles_email[0].id
+  } : {}
+
+  resend_dkim = {
+    "sparx.email"   = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCrb5cM7F4bR9lx4RCKxElO0zFVKiOOWtsU3Zd2IpZkNf8eXmeU+ersvM4Uc7zpmY30cd/w089R86i6OZJlkFM4uV25yippm10T2x69pezsfJquzhkQ3NkJ1x3tJAREPml0xLN0NiiVXQDd/wvYxhQWPBxO3MISsmvHZVWg2lPihQIDAQAB"
+    "piggles.email" = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCzCzSeaawq5ucfltnCx4bEWBelk62hG+EdL800x4ITTgTBC58K+yDYntajXArCHTeqd3+VBeyjtjlWJzo8U5vnLlS/RNHVIgrxel54XPPCA0n8H3V5EPcH2jykj16r/KlIblCJj1RRP4sQiDBdluDHIEWJ4801UFO0nRTRiEGaUQIDAQAB"
+  }
+
+  # One entry per zone and record: DKIM, the bounce MX and SPF on send., and the rsend. sending host.
+  resend_records = merge([
+    for zone, zone_id in local.resend_zone_ids : {
+      "${zone}/dkim"  = { zone_id = zone_id, name = "resend._domainkey", type = "TXT", content = local.resend_dkim[zone], priority = null }
+      "${zone}/mx"    = { zone_id = zone_id, name = "send", type = "MX", content = "feedback-smtp.us-east-1.amazonses.com", priority = 10 }
+      "${zone}/spf"   = { zone_id = zone_id, name = "send", type = "TXT", content = "v=spf1 include:amazonses.com ~all", priority = null }
+      "${zone}/rsend" = { zone_id = zone_id, name = "rsend", type = "CNAME", content = "send.forge.rmta.net", priority = null }
+    }
+  ]...)
+}
+
+resource "cloudflare_record" "resend" {
+  for_each        = local.resend_records
+  zone_id         = each.value.zone_id
+  name            = each.value.name
+  type            = each.value.type
+  content         = each.value.content
+  priority        = each.value.priority
+  ttl             = 1
+  proxied         = false
+  allow_overwrite = true
+  comment         = "Resend ${each.key}"
+}
+
 
 
 
