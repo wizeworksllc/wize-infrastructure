@@ -13,7 +13,7 @@
 # know its schema.
 #
 #   itsademo.app       marketing site        -> site (itsademo namespace)
-#   app.itsademo.app   API and hosted Studio -> app
+#   studio.itsademo.app API and hosted Studio -> app (app.itsademo.app 301s to it)
 #   mcp.itsademo.app   MCP server            -> mcp
 #
 # WHAT THE APP EXPECTS, so a "tidy-up" here does not break it:
@@ -435,7 +435,7 @@ resource "azurerm_container_app_job" "itsademo_record" {
         name             = "backlog"
         custom_rule_type = "metrics-api"
         metadata = {
-          url           = "https://app.itsademo.app/v1/runner/backlog"
+          url           = "https://studio.itsademo.app/v1/runner/backlog"
           valueLocation = "backlog"
           targetValue   = "1"
           authMode      = "bearer"
@@ -457,7 +457,7 @@ resource "azurerm_container_app_job" "itsademo_record" {
 
       env {
         name  = "ITSADEMO_API_ORIGIN"
-        value = "https://app.itsademo.app"
+        value = "https://studio.itsademo.app"
       }
       env {
         name        = "ITSADEMO_RUNNER_TOKEN"

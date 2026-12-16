@@ -1233,7 +1233,9 @@ resource "cloudflare_record" "rocketease_hosts" {
 #
 #   itsademo.app        marketing site          -> site   (itsademo namespace)
 #   www.itsademo.app    the same, by CNAME      -> (301 at Caddy)
-#   app.itsademo.app    API and hosted Studio   -> app
+#   studio.itsademo.app API and hosted Studio   -> app
+#   app.itsademo.app    301 to studio (Studio's first name, kept so the
+#                       release never has to delete a record)
 #   mcp.itsademo.app    MCP server              -> mcp
 #
 # The zone was new when this was written (domain bought December 2026, no
@@ -1247,7 +1249,7 @@ resource "cloudflare_record" "rocketease_hosts" {
 # unknown_host and Cloudflare answers 525 for that host alone.
 locals {
   itsademo_enabled = var.cloudflare_enabled && var.itsademo_dns_enabled
-  itsademo_hosts   = local.itsademo_enabled ? toset(["app", "mcp"]) : toset([])
+  itsademo_hosts   = local.itsademo_enabled ? toset(["app", "studio", "mcp"]) : toset([])
 }
 
 data "cloudflare_zone" "itsademo" {
