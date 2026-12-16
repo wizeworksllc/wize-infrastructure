@@ -944,6 +944,45 @@ import mode.caddy
 	}
 }
 
+# ----- ItsaDemo! (co-tenant in the `itsademo` namespace) -----------------------
+# Deploys from wizeworksllc/itsademo (terraform/envs/azure/itsademo.tf).
+#
+#   itsademo.app      marketing site            -> site
+#   www.itsademo.app  301 to the apex           -> (redir)
+#   app.itsademo.app  API and hosted Studio     -> app
+#   mcp.itsademo.app  MCP server (stateless)    -> mcp
+#
+# ON-DEMAND TLS like every brand here (see the note above kanninja.com). All four
+# names must be in api-rest's PLATFORM_HOSTNAMES, or the ask endpoint refuses the
+# certificate and Cloudflare answers 525 for that host alone.
+#
+# app_headers, not security_headers: the API sets its own CSP, frame-ancestors
+# and Referrer-Policy, and Caddy fills in only what it leaves out. The API also
+# compares the Host header with its public origin, which reverse_proxy keeps.
+{$SX_SCHEME:https}://itsademo.app {
+	import tls_policy
+	import app_headers
+	reverse_proxy site.itsademo.svc.cluster.local:80
+}
+
+{$SX_SCHEME:https}://www.itsademo.app {
+	import tls_policy
+	import security_headers
+	redir https://itsademo.app{uri} permanent
+}
+
+{$SX_SCHEME:https}://app.itsademo.app {
+	import tls_policy
+	import app_headers
+	reverse_proxy app.itsademo.svc.cluster.local:80
+}
+
+{$SX_SCHEME:https}://mcp.itsademo.app {
+	import tls_policy
+	import app_headers
+	reverse_proxy mcp.itsademo.svc.cluster.local:80
+}
+
 # ----- WizeLens (co-tenant in the `wizelens` namespace) ------------------------
 # The profiler from the brandonkorous/wizelens repository, in its own namespace
 # with its own Postgres server and Key Vault (terraform/envs/azure/wizelens.tf

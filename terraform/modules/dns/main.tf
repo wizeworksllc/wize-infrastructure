@@ -1224,3 +1224,69 @@ resource "cloudflare_record" "rocketease_hosts" {
   allow_overwrite = true
   comment         = "RocketEase ${each.value} — shared Caddy, rocketease namespace"
 }
+
+# =========================================================================
+# itsademo.app — ItsaDemo!, scripted browser demos, on the same cluster
+# =========================================================================
+# Deploys from wizeworksllc/itsademo into its own `itsademo` namespace; Caddy
+# reaches it cross-namespace, like RocketEase.
+#
+#   itsademo.app        marketing site          -> site   (itsademo namespace)
+#   www.itsademo.app    the same, by CNAME      -> (301 at Caddy)
+#   app.itsademo.app    API and hosted Studio   -> app
+#   mcp.itsademo.app    MCP server              -> mcp
+#
+# The zone was new when this was written (domain bought December 2026, no
+# product live), so these records publish names rather than repoint a working
+# one. Check the zone for an incumbent `@`, `www`, `app` or `mcp` of a DIFFERENT
+# type first: `allow_overwrite` will not turn an A into a CNAME (see agconn_www).
+#
+# CERTIFICATES: all four names must also be in api-rest's PLATFORM_HOSTNAMES
+# (wizeworks/services/api-rest/src/routes/internal/domain-check.ts in sparx),
+# because their Caddy blocks use on-demand TLS. A missing name gets 403
+# unknown_host and Cloudflare answers 525 for that host alone.
+locals {
+  itsademo_enabled = var.cloudflare_enabled && var.itsademo_dns_enabled
+  itsademo_hosts   = local.itsademo_enabled ? toset(["app", "mcp"]) : toset([])
+}
+
+data "cloudflare_zone" "itsademo" {
+  count = local.itsademo_enabled ? 1 : 0
+  name  = "itsademo.app"
+}
+
+resource "cloudflare_record" "itsademo_root" {
+  count           = local.itsademo_enabled ? 1 : 0
+  zone_id         = data.cloudflare_zone.itsademo[0].id
+  name            = "@"
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "ItsaDemo marketing site — shared Caddy, itsademo namespace"
+}
+
+resource "cloudflare_record" "itsademo_www" {
+  count           = local.itsademo_enabled ? 1 : 0
+  zone_id         = data.cloudflare_zone.itsademo[0].id
+  name            = "www"
+  type            = "CNAME"
+  content         = "itsademo.app"
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "ItsaDemo www — 301s to the apex at Caddy"
+}
+
+resource "cloudflare_record" "itsademo_hosts" {
+  for_each        = local.itsademo_hosts
+  zone_id         = data.cloudflare_zone.itsademo[0].id
+  name            = each.value
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "ItsaDemo ${each.value} — shared Caddy, itsademo namespace"
+}
