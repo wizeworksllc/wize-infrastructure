@@ -227,3 +227,20 @@ variable "wizelens_dns_enabled" {
   type        = bool
   default     = false
 }
+
+variable "itsademo_dns_enabled" {
+  description = <<-EOT
+    Whether to manage the itsademo.app zone's records (apex, www, app, mcp).
+
+    Defaults OFF in the module, like every brand switch here, so the GCP env
+    and any other caller never publish it by accident. envs/azure turns it on.
+
+    The `data "cloudflare_zone"` lookup runs as var.cloudflare_api_token,
+    SPARX's token. If itsademo.app is in a different Cloudflare account, or the
+    token is scoped to named zones without this one, the WHOLE plan fails with
+    zone-not-found (nothing is applied). Fix the token's zone scope, or set this
+    back to false.
+  EOT
+  type        = bool
+  default     = false
+}

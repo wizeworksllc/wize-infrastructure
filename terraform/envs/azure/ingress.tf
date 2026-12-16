@@ -127,4 +127,12 @@ module "dns" {
   # whole plan. The steps to take first are in the module variable's
   # description. Flipping this is the cutover: it publishes all six names.
   wizelens_dns_enabled = false
+
+  # ON from the first apply. itsademo.app carries no live product, so this
+  # publishes names rather than repointing one. Until ItsaDemo's own pipeline
+  # deploys, the hosts answer 502 from Caddy, which is expected
+  # (docs/adding-a-product.md, step 6). If the plan fails with zone-not-found on
+  # itsademo.app, sparx's Cloudflare token cannot see the zone: scope the token
+  # to it, or set this to false. Nothing is applied when the plan fails.
+  itsademo_dns_enabled = true
 }
