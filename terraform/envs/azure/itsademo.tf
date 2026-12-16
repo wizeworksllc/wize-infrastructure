@@ -112,10 +112,11 @@ variable "itsademo_vault_secrets_enabled" {
       grant the role. A deadlock.
 
     So: release 1 creates the vault and bootstrap grants the role. Release 2
-    flips this to true and writes the secrets.
+    flips this to true and writes the secrets. Release 1 shipped 2026-12-16;
+    this is now true.
   EOT
   type        = bool
-  default     = false
+  default     = true
 }
 
 locals {
