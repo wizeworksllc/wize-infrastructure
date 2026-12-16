@@ -949,10 +949,13 @@ import mode.caddy
 #
 #   itsademo.app      marketing site            -> site
 #   www.itsademo.app  301 to the apex           -> (redir)
-#   app.itsademo.app  API and hosted Studio     -> app
+#   studio.itsademo.app  API and hosted Studio  -> app
+#   app.itsademo.app  301 to studio. Studio moved there on 2026-12-16, before
+#                     launch; the DNS record stays because the release refuses
+#                     deletes, and a redirect is kinder than a dead name.
 #   mcp.itsademo.app  MCP server (stateless)    -> mcp
 #
-# ON-DEMAND TLS like every brand here (see the note above kanninja.com). All four
+# ON-DEMAND TLS like every brand here (see the note above kanninja.com). All five
 # names must be in api-rest's PLATFORM_HOSTNAMES, or the ask endpoint refuses the
 # certificate and Cloudflare answers 525 for that host alone.
 #
@@ -971,10 +974,16 @@ import mode.caddy
 	redir https://itsademo.app{uri} permanent
 }
 
-{$SX_SCHEME:https}://app.itsademo.app {
+{$SX_SCHEME:https}://studio.itsademo.app {
 	import tls_policy
 	import app_headers
 	reverse_proxy app.itsademo.svc.cluster.local:80
+}
+
+{$SX_SCHEME:https}://app.itsademo.app {
+	import tls_policy
+	import security_headers
+	redir https://studio.itsademo.app{uri} permanent
 }
 
 {$SX_SCHEME:https}://mcp.itsademo.app {
