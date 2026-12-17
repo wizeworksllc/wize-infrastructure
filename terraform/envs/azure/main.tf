@@ -275,6 +275,12 @@ resource "azurerm_kubernetes_cluster" "main" {
     type = "SystemAssigned"
   }
 
+  # KEDA polls the ItsaDemo relay. Browser scheduling stays paused until
+  # network isolation and a sandboxed launch have passed on the Spot pool.
+  workload_autoscaler_profile {
+    keda_enabled = true
+  }
+
   network_profile {
     # Azure CNI Overlay: pod IPs come from an overlay space rather than the VNet,
     # so the /20 above is consumed by NODES, not pods. On kubenet this cluster
@@ -282,11 +288,16 @@ resource "azurerm_kubernetes_cluster" "main" {
     # leaves room to grow without re-addressing.
     network_plugin      = "azure"
     network_plugin_mode = "overlay"
-    pod_cidr            = "10.244.0.0/16"
-    service_cidr        = "10.0.0.0/16"
-    dns_service_ip      = "10.0.0.10"
-    load_balancer_sku   = "standard"
-    outbound_type       = "loadBalancer"
+    # Enforce the existing namespace policies before starting any browser.
+    # First activation reimages the shared cluster's nodes. Stage this in
+    # a maintenance window and check every product after the migration.
+    network_data_plane = "cilium"
+    network_policy     = "cilium"
+    pod_cidr           = "10.244.0.0/16"
+    service_cidr       = "10.0.0.0/16"
+    dns_service_ip     = "10.0.0.10"
+    load_balancer_sku  = "standard"
+    outbound_type      = "loadBalancer"
   }
 
   # Cheap wins, both off by default:
