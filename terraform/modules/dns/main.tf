@@ -1292,3 +1292,30 @@ resource "cloudflare_record" "itsademo_hosts" {
   allow_overwrite = true
   comment         = "ItsaDemo ${each.value} — shared Caddy, itsademo namespace"
 }
+
+# Resend sends ItsaDemo's account mail (verification, password reset) from
+# noreply@itsademo.app. The domain was verified in Resend on 2026-12-16, and
+# Resend wrote these three records into Cloudflare itself; allow_overwrite
+# adopts them because the values match. This is Resend's newer setup: `send`
+# and `rsend` are CNAMEs into forge.rmta.net, which serves the bounce MX and
+# SPF, so the shape differs from the sparx.email / piggles.email block above.
+# Values read from public DNS on 2026-12-16.
+locals {
+  itsademo_resend = local.itsademo_enabled ? {
+    dkim  = { name = "resend._domainkey", type = "TXT", content = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDkQJ3r8daLAdoBXepCvJZ8/IrxKcYsHed73vo8otuWkLDlJzaHCAM+ZzmsWHHtKxs5r6R8nhLG4mMytgnuVF4kO18dVgKqrlvCD/KwBagwUy3COj2s3QfZLMOuoq4aKa1QuT7pQsmZ0HiHLS55plfy48CTvSoaGbe5ZUpisQqOXQIDAQAB" }
+    send  = { name = "send", type = "CNAME", content = "send.forge.rmta.net" }
+    rsend = { name = "rsend", type = "CNAME", content = "rsend.forge.rmta.net" }
+  } : {}
+}
+
+resource "cloudflare_record" "itsademo_resend" {
+  for_each        = local.itsademo_resend
+  zone_id         = data.cloudflare_zone.itsademo[0].id
+  name            = each.value.name
+  type            = each.value.type
+  content         = each.value.content
+  ttl             = 1
+  proxied         = false
+  allow_overwrite = true
+  comment         = "Resend ${each.key} for itsademo.app"
+}
