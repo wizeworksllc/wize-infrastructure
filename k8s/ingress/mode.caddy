@@ -21,11 +21,15 @@
 	}
 }
 
-# For hostnames the ask endpoint does not know — kanninja.com and friends, which
-# are not sparx tenants and would be REJECTED by /internal/domain-check. An
-# empty snippet leaves Caddy's automatic HTTPS in charge, which mints a normal
-# managed Let's Encrypt certificate at startup via HTTP-01 / TLS-ALPN.
-(tls_managed) {
+# NounIQ uses Cloudflare's proxy. TLS terminates at the edge, so an
+# ACME TLS-ALPN challenge cannot reach Caddy. Use HTTP-01 on port 80.
+# Keep /.well-known/acme-challenge/ reachable through Cloudflare.
+(tls_nouniq) {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
 }
 
 # admin.wize.works only. A Cloudflare Origin CA certificate, mounted from the

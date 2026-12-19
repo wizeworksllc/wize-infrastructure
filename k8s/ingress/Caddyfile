@@ -392,7 +392,7 @@ import mode.caddy
 # NounIQ owns both names. They are independent of the Sparx tenant allow-list.
 # Roll with a warm backend for the first ACME challenge on both names.
 {$SX_SCHEME:https}://nouniq.com {
-	import tls_managed
+	import tls_nouniq
 	import app_headers
 	@probes path /readyz /livez
 	respond @probes 404
@@ -402,7 +402,7 @@ import mode.caddy
 }
 
 {$SX_SCHEME:https}://www.nouniq.com {
-	import tls_managed
+	import tls_nouniq
 	import app_headers
 	redir https://nouniq.com{uri} 308
 }
