@@ -145,4 +145,8 @@ module "dns" {
   # NounIQ sets NOUNIQ_SUPPORT_DOMAIN only after https://<any-name>.nouniq.support
   # answers. If the token cannot see the zone, the plan fails and nothing applies.
   nouniq_support_dns_enabled = true
+
+  # Companies' own addresses (NounIQ ADR-031). The Cloudflare token needs SSL and
+  # Certificates: Edit and Origin Rules: Edit on nouniq.support.
+  nouniq_custom_hostnames_enabled = true
 }

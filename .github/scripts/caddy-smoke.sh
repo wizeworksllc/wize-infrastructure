@@ -16,7 +16,9 @@ caddy() {
 # 1. The whole routing table loads, with a throwaway cert where the admin Origin CA cert would be mounted.
 cp "$ROOT/k8s/ingress/Caddyfile" "$WORK/Caddyfile"
 MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=smoke" -keyout "$WORK/tls.key" -out "$WORK/tls.crt" 2>/dev/null
-sed "s#/certs/admin/tls.crt /certs/admin/tls.key#$WORK/tls.crt $WORK/tls.key#" "$ROOT/k8s/ingress/mode.caddy" > "$WORK/mode.caddy"
+sed -e "s#/certs/admin/tls.crt /certs/admin/tls.key#$WORK/tls.crt $WORK/tls.key#" \
+  -e "s#/certs/nouniq-custom/tls.crt /certs/nouniq-custom/tls.key#$WORK/tls.crt $WORK/tls.key#" \
+  "$ROOT/k8s/ingress/mode.caddy" > "$WORK/mode.caddy"
 caddy validate --config Caddyfile --adapter caddyfile
 
 # 2. The snippets alone, in front of an echo upstream on plain HTTP.

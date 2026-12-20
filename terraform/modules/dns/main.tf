@@ -1408,3 +1408,78 @@ resource "cloudflare_record" "nouniq_support_wildcard" {
   allow_overwrite = true
   comment         = "NounIQ support pages: <slug>.nouniq.support"
 }
+
+# -------------------------------------------------------------------------
+# Companies' own addresses for NounIQ support pages (Cloudflare for SaaS)
+# -------------------------------------------------------------------------
+# A company points help.example.com at custom.nouniq.support by CNAME. NounIQ
+# adds that name as a custom hostname on THIS zone with its own token, and
+# Cloudflare's edge makes and renews its certificate. The company can use any
+# DNS provider.
+#
+# Traffic for those names goes to the fallback origin below, and the Origin Rule
+# sends it to Caddy's :8443, which goes only to NounIQ. Without the rule it would
+# reach :443, where the sparx catch-all owns unknown names.
+#
+# The token needs SSL and Certificates: Edit (fallback origin) and Origin
+# Rules: Edit. Without them the plan fails and nothing is applied.
+locals {
+  nouniq_custom_count = local.nouniq_support_count == 1 && var.nouniq_custom_hostnames_enabled ? 1 : 0
+}
+
+resource "cloudflare_record" "nouniq_support_custom" {
+  count           = local.nouniq_custom_count
+  zone_id         = data.cloudflare_zone.nouniq_support[0].id
+  name            = "custom"
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "NounIQ: CNAME target and fallback origin for companies' own addresses"
+}
+
+# Each company address points to its own <random>.custom.nouniq.support target.
+# custom.nouniq.support exists, so the *.nouniq.support wildcard does not answer
+# below it. This wildcard does.
+resource "cloudflare_record" "nouniq_support_custom_targets" {
+  count           = local.nouniq_custom_count
+  zone_id         = data.cloudflare_zone.nouniq_support[0].id
+  name            = "*.custom"
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "NounIQ: one CNAME target for each company address"
+}
+
+resource "cloudflare_custom_hostname_fallback_origin" "nouniq_support" {
+  count   = local.nouniq_custom_count
+  zone_id = data.cloudflare_zone.nouniq_support[0].id
+  origin  = "custom.nouniq.support"
+
+  depends_on = [cloudflare_record.nouniq_support_custom]
+}
+
+# Only names outside nouniq.support are custom hostnames on this zone. NounIQ
+# refuses a company address that contains "nouniq.support", so the test is exact.
+resource "cloudflare_ruleset" "nouniq_support_origin" {
+  count   = local.nouniq_custom_count
+  zone_id = data.cloudflare_zone.nouniq_support[0].id
+  name    = "NounIQ company addresses"
+  kind    = "zone"
+  phase   = "http_request_origin"
+
+  rules {
+    description = "Companies' own addresses go to Caddy :8443 (NounIQ only)"
+    expression  = "not (http.host contains \"nouniq.support\")"
+    action      = "route"
+    enabled     = true
+    action_parameters {
+      origin {
+        port = 8443
+      }
+    }
+  }
+}

@@ -43,6 +43,16 @@
 	tls internal
 }
 
+# :8443 only: companies' own addresses for NounIQ support pages. One self-signed
+# certificate answers for every name, because the names are not known here.
+# Cloudflare's edge holds each public certificate (custom hostnames), and SSL
+# mode Full accepts this one. The release's "Ensure the NounIQ custom-address
+# certificate" step writes the caddy-nouniq-custom secret BEFORE Caddy rolls:
+# a missing file would stop the whole ingress, because Caddy loads as a unit.
+(tls_nouniq_custom) {
+	tls /certs/nouniq-custom/tls.crt /certs/nouniq-custom/tls.key
+}
+
 # admin.wize.works only. A Cloudflare Origin CA certificate, mounted from the
 # caddy-admin-origin secret by the bootstrap workflow. Not ACME: Cloudflare
 # Access sits in front of this host and intercepts /.well-known/acme-challenge/*

@@ -401,6 +401,28 @@ jobs:
             # the one that first labelled it — the label has to exist on the live
             # object before a selector can match it.
             # -----------------------------------------------------------------------
+            # The fixed origin certificate for companies' own NounIQ addresses
+            # (:8443, tls_nouniq_custom). Made once, kept after that: Cloudflare's
+            # SSL mode Full accepts any certificate, so it never needs to change.
+            # Runs BEFORE Caddy rolls, and fails the release if it cannot write
+            # the secret, because a missing file would stop the whole ingress.
+            # Not in the overlay, so --prune never removes it.
+            - name: Ensure the NounIQ custom-address certificate
+              run: |
+                  set -euo pipefail
+                  if kubectl -n "$INGRESS_NAMESPACE" get secret caddy-nouniq-custom >/dev/null 2>&1; then
+                    echo "caddy-nouniq-custom exists."
+                    exit 0
+                  fi
+                  work=$(mktemp -d)
+                  trap 'rm -rf "$work"' EXIT
+                  openssl req -x509 -newkey rsa:2048 -nodes -days 5475 \
+                    -subj "/CN=custom.nouniq.support" -addext "subjectAltName=DNS:custom.nouniq.support" \
+                    -keyout "$work/tls.key" -out "$work/tls.crt" 2>/dev/null
+                  kubectl -n "$INGRESS_NAMESPACE" create secret tls caddy-nouniq-custom \
+                    --cert="$work/tls.crt" --key="$work/tls.key"
+                  echo "caddy-nouniq-custom created."
+
             - name: Apply the ingress
               run: |
                   set -euo pipefail

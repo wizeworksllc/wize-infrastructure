@@ -41,5 +41,11 @@ spec:
       port: 443
       targetPort: 443
       protocol: TCP
+    # Companies' own addresses for NounIQ support pages. Only Cloudflare sends
+    # here, by an Origin Rule on the nouniq.support zone. See the Caddyfile.
+    - name: nouniq-custom
+      port: 8443
+      targetPort: 8443
+      protocol: TCP
   selector:
     app: caddy
