@@ -1319,3 +1319,49 @@ resource "cloudflare_record" "itsademo_resend" {
   allow_overwrite = true
   comment         = "Resend ${each.key} for itsademo.app"
 }
+
+# =========================================================================
+# nouniq.com: NounIQ, a service desk, on the same cluster
+# =========================================================================
+# Deploys from wizeworksllc/nouniq into its own `nouniq` namespace.
+#
+#   nouniq.com      website and app          -> nouniq (nouniq namespace)
+#   www.nouniq.com  the same, by CNAME       -> (308 at Caddy)
+#
+# Both records existed before this. `allow_overwrite` adopts a record of the
+# same name AND TYPE; it will not turn an A into a CNAME (see agconn_www).
+#
+# CERTIFICATES: explicit, by HTTP-01 (tls_nouniq in k8s/ingress/mode.caddy),
+# so these names do not need an entry in api-rest's PLATFORM_HOSTNAMES.
+locals {
+  nouniq_count = var.cloudflare_enabled && var.nouniq_dns_enabled ? 1 : 0
+}
+
+data "cloudflare_zone" "nouniq" {
+  count = local.nouniq_count
+  name  = "nouniq.com"
+}
+
+resource "cloudflare_record" "nouniq_root" {
+  count           = local.nouniq_count
+  zone_id         = data.cloudflare_zone.nouniq[0].id
+  name            = "@"
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "NounIQ: shared Caddy, nouniq namespace"
+}
+
+resource "cloudflare_record" "nouniq_www" {
+  count           = local.nouniq_count
+  zone_id         = data.cloudflare_zone.nouniq[0].id
+  name            = "www"
+  type            = "CNAME"
+  content         = "nouniq.com"
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "NounIQ www: 308s to the apex at Caddy"
+}

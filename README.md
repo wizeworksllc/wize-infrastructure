@@ -1,8 +1,8 @@
 # wize-infrastructure
 
-**Version:** 1.0
+**Version:** 1.1
 **Author:** Brandon Korous
-**Last Updated:** 2026-10-29
+**Last Updated:** 2026-12-19
 
 The shared infrastructure every WizeWorks product runs on: the Azure Kubernetes
 cluster, the shared Postgres server, each product's Key Vault, storage and
@@ -10,7 +10,7 @@ database, DNS, the GitHub deploy identities, and the Caddy ingress that routes
 every product's hostnames.
 
 Products on it today: sparx and Piggles (one repository), kanNINJA, jotDOJO,
-RocketEase, AgConnect, WizeLens, silicaui and wize.works.
+RocketEase, AgConnect, WizeLens, NounIQ, silicaui and wize.works.
 
 ## Why it is its own repository
 

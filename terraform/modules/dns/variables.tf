@@ -244,3 +244,16 @@ variable "itsademo_dns_enabled" {
   type        = bool
   default     = false
 }
+
+variable "nouniq_dns_enabled" {
+  description = <<-EOT
+    Whether to manage the nouniq.com zone's two web records (apex and www).
+    The mail records in that zone are not managed here.
+
+    Defaults OFF in the module, like every brand switch here. If the token
+    cannot see the zone, the WHOLE plan fails with zone-not-found and nothing is
+    applied. Fix the token's zone scope, or set this back to false.
+  EOT
+  type        = bool
+  default     = false
+}
