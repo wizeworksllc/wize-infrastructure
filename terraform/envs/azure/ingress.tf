@@ -139,4 +139,9 @@ module "dns" {
   # ON. nouniq.com is live and a person made its two records by hand. They hold
   # the same values as the module, so this adopts them.
   nouniq_dns_enabled = true
+
+  # OFF until nouniq.support is bought, added to Cloudflare with SSL mode Full,
+  # and the token can see it. Then set true. NounIQ sets NOUNIQ_SUPPORT_DOMAIN
+  # only after https://<any-name>.nouniq.support answers.
+  nouniq_support_dns_enabled = false
 }

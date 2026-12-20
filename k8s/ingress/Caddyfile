@@ -36,6 +36,9 @@
 {
 	email ops@sparx.works
 	admin off
+	# `tls internal` (nouniq.support) must not try to write Caddy's root into the
+	# container's trust store. Nothing here trusts it: only Cloudflare's edge sees it.
+	skip_install_trust
 
 	# Honour the forwarded client IP when a proxy sits in front: the tunnel in the
 	# workstation case, and CLOUDFLARE in the cloud one.
@@ -405,6 +408,30 @@ import mode.caddy
 	import tls_nouniq
 	import app_headers
 	redir https://nouniq.com{uri} 308
+}
+
+# nouniq.support: the support page of each NounIQ workspace, at <slug>.nouniq.support.
+# One block for every page, so a new page needs no change here or in DNS. NounIQ
+# reads the slug from the Host header and refuses names that are not a page
+# (ADR-030 in wizeworksllc/nouniq). The apex and www go to the page finder.
+#
+# The records are proxied, and a wildcard has no list of names, so ACME cannot
+# serve it: HTTP-01 cannot issue a wildcard, and on-demand would need sparx's ask
+# endpoint, which does not know NounIQ. See tls_nouniq_support in mode.caddy.
+{$SX_SCHEME:https}://*.nouniq.support {
+	import tls_nouniq_support
+	import app_headers
+	@probes path /readyz /livez
+	respond @probes 404
+	reverse_proxy nouniq.nouniq.svc.cluster.local:80 {
+		header_up X-NounIQ-Client {client_ip}
+	}
+}
+
+{$SX_SCHEME:https}://nouniq.support, {$SX_SCHEME:https}://www.nouniq.support {
+	import tls_nouniq_support
+	import app_headers
+	redir https://nouniq.com/support 308
 }
 
 # ----- kanNINJA (co-tenant in the `kanninja` namespace) -----

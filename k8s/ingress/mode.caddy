@@ -32,6 +32,17 @@
 	}
 }
 
+# nouniq.support and *.nouniq.support only. Cloudflare proxies these names and
+# its edge holds the public certificate. Caddy's own CA signs the origin
+# certificate at boot: no ACME, no files, no network, so it cannot stop the
+# ingress from starting. The zone's SSL mode MUST be Full. Full (strict) refuses
+# this certificate (525), and Flexible loops on the :80 redirect below.
+# To harden it later, use a Cloudflare Origin CA certificate, as origin-ca.tf does
+# for admin.wize.works. That needs the token's SSL and Certificates: Edit scope.
+(tls_nouniq_support) {
+	tls internal
+}
+
 # admin.wize.works only. A Cloudflare Origin CA certificate, mounted from the
 # caddy-admin-origin secret by the bootstrap workflow. Not ACME: Cloudflare
 # Access sits in front of this host and intercepts /.well-known/acme-challenge/*

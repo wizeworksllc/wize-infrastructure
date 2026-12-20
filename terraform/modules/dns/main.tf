@@ -1365,3 +1365,46 @@ resource "cloudflare_record" "nouniq_www" {
   allow_overwrite = true
   comment         = "NounIQ www: 308s to the apex at Caddy"
 }
+
+# =========================================================================
+# nouniq.support: one support page per NounIQ workspace
+# =========================================================================
+#   nouniq.support             -> 308 to nouniq.com/support (at Caddy)
+#   *.nouniq.support           -> nouniq (nouniq namespace); NounIQ reads the slug
+#
+# ONE wildcard, never one record per workspace. A new page needs no change here.
+# Both are proxied: Cloudflare's free Universal SSL covers the apex and ONE label
+# under it, which is exactly <slug>.nouniq.support. Caddy serves the origin with
+# `tls internal` (tls_nouniq_support), so the zone's SSL mode must be Full.
+locals {
+  nouniq_support_count = var.cloudflare_enabled && var.nouniq_support_dns_enabled ? 1 : 0
+}
+
+data "cloudflare_zone" "nouniq_support" {
+  count = local.nouniq_support_count
+  name  = "nouniq.support"
+}
+
+resource "cloudflare_record" "nouniq_support_root" {
+  count           = local.nouniq_support_count
+  zone_id         = data.cloudflare_zone.nouniq_support[0].id
+  name            = "@"
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "NounIQ support pages: 308 to nouniq.com/support at Caddy"
+}
+
+resource "cloudflare_record" "nouniq_support_wildcard" {
+  count           = local.nouniq_support_count
+  zone_id         = data.cloudflare_zone.nouniq_support[0].id
+  name            = "*"
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "NounIQ support pages: <slug>.nouniq.support"
+}
