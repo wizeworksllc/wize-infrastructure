@@ -14,9 +14,9 @@
 # No new role enters local.bootstrap_roles (ci.tf), so the normal release can
 # apply this file.
 #
-# The vault, the registry and the database are in terraform/envs/nouniq, a
-# separate state that a person applies. They exist already; this file only
-# looks them up.
+# The vault, the registry and the database are in terraform/envs/azure/nouniq.tf.
+# The two role grants at the end came from the first release, which a person
+# applied by hand. The import blocks adopt them.
 # ---------------------------------------------------------------------------
 
 variable "nouniq_enabled" {
@@ -68,7 +68,7 @@ locals {
   nouniq_rg    = "rg-${var.workload}-${var.environment}-${local.loc}"
 }
 
-# Created by terraform/envs/nouniq. Named, not referenced: different state.
+# Created by terraform/envs/azure. Named, not referenced: different state.
 data "azurerm_key_vault" "nouniq" {
   count               = local.nouniq_count
   name                = "kv-nouniq-prod-cus"
@@ -128,6 +128,44 @@ resource "azurerm_role_assignment" "nouniq_gha_registry" {
   scope                = data.azurerm_container_registry.nouniq[0].id
   role_definition_name = "Contributor"
   principal_id         = azuread_service_principal.nouniq_gha[0].object_id
+}
+
+# The cluster pulls NounIQ's private images with its own node identity. Adopted,
+# not created: AcrPull is not in local.bootstrap_roles, so the release could
+# not make this grant again. If it is ever lost, a person restores it.
+data "azurerm_user_assigned_identity" "nouniq_nodes" {
+  count               = local.nouniq_count
+  name                = "aks-${local.suffix}-agentpool"
+  resource_group_name = "${local.nouniq_rg}-nodes"
+}
+
+resource "azurerm_role_assignment" "nouniq_nodes_pull" {
+  count                = local.nouniq_count
+  scope                = data.azurerm_container_registry.nouniq[0].id
+  role_definition_name = "AcrPull"
+  principal_id         = data.azurerm_user_assigned_identity.nouniq_nodes[0].principal_id
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azurerm_role_assignment" "nouniq_operator_kv" {
+  count                = local.nouniq_count
+  scope                = data.azurerm_key_vault.nouniq[0].id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = var.operator_object_id
+}
+
+# Safe to delete once applied.
+import {
+  to = azurerm_role_assignment.nouniq_nodes_pull[0]
+  id = "/subscriptions/${var.subscription_id}/resourceGroups/rg-sparx-prod-cus/providers/Microsoft.ContainerRegistry/registries/crnouniqprodcus/providers/Microsoft.Authorization/roleAssignments/51dd9614-6fee-062d-48c6-de9def75b94c"
+}
+
+import {
+  to = azurerm_role_assignment.nouniq_operator_kv[0]
+  id = "/subscriptions/${var.subscription_id}/resourceGroups/rg-sparx-prod-cus/providers/Microsoft.KeyVault/vaults/kv-nouniq-prod-cus/providers/Microsoft.Authorization/roleAssignments/dac7a8bf-c8a0-f854-b8c5-0449773bbaac"
 }
 
 output "nouniq_github_setup" {

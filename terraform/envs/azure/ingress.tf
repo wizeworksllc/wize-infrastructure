@@ -135,4 +135,8 @@ module "dns" {
   # itsademo.app, sparx's Cloudflare token cannot see the zone: scope the token
   # to it, or set this to false. Nothing is applied when the plan fails.
   itsademo_dns_enabled = true
+
+  # ON. nouniq.com is live and a person made its two records by hand. They hold
+  # the same values as the module, so this adopts them.
+  nouniq_dns_enabled = true
 }
