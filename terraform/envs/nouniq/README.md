@@ -17,7 +17,10 @@ plans and state private. A database restore must target a new server and be
 checked in isolation before cutover. Restore credentials and role separation
 must agree with the application deployment.
 
-The NounIQ release deploys its own namespace, runtime and migration job. Caddy
+The NounIQ release deploys its own namespace, runtime and migration job. It runs
+from GitHub Actions in wizeworksllc/nouniq, with the identity in
+terraform/bootstrap-azure/nouniq.tf. That file looks up the vault and the
+registry of this root by name, so do not rename them here alone. Caddy
 uses explicit managed certificates for nouniq.com and www.nouniq.com. Both
 names must point at the Sparx IP. No wildcard tenant names are claimed.
 Check reachability from Caddy to nouniq.nouniq.svc.cluster.local on port 80
