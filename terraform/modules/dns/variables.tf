@@ -257,3 +257,15 @@ variable "nouniq_dns_enabled" {
   type        = bool
   default     = false
 }
+
+variable "nouniq_support_dns_enabled" {
+  description = <<-EOT
+    Whether to manage the nouniq.support zone's two records (apex and wildcard).
+
+    Defaults OFF, like every brand switch here. Turn it on only after the zone
+    is in Cloudflare and the token can see it. Otherwise the WHOLE plan fails
+    with zone-not-found and nothing is applied.
+  EOT
+  type        = bool
+  default     = false
+}
