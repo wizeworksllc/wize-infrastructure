@@ -145,4 +145,8 @@ module "dns" {
   # NounIQ sets NOUNIQ_SUPPORT_DOMAIN only after https://<any-name>.nouniq.support
   # answers. If the token cannot see the zone, the plan fails and nothing applies.
   nouniq_support_dns_enabled = true
+
+  # OFF until the Cloudflare token has SSL and Certificates: Edit and Origin
+  # Rules: Edit on nouniq.support. Then set true. Caddy's :8443 is ready either way.
+  nouniq_custom_hostnames_enabled = false
 }

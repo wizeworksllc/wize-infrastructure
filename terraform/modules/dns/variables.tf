@@ -269,3 +269,16 @@ variable "nouniq_support_dns_enabled" {
   type        = bool
   default     = false
 }
+
+variable "nouniq_custom_hostnames_enabled" {
+  description = <<-EOT
+    Whether to set up Cloudflare for SaaS on nouniq.support: the
+    custom.nouniq.support record, the fallback origin, and the Origin Rule that
+    sends companies' own addresses to Caddy :8443. Needs nouniq_support_dns_enabled.
+
+    Defaults OFF. The token needs SSL and Certificates: Edit and Origin Rules:
+    Edit on nouniq.support, or the WHOLE plan fails and nothing is applied.
+  EOT
+  type        = bool
+  default     = false
+}

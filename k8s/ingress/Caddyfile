@@ -434,6 +434,25 @@ import mode.caddy
 	redir https://nouniq.com/support 308
 }
 
+# A company's own address for its NounIQ support page, such as help.example.com.
+# The company points it at custom.nouniq.support by CNAME. Cloudflare for SaaS
+# (custom hostnames on the nouniq.support zone) holds the public certificate, and
+# an Origin Rule sends that traffic to THIS port, never to :443. So the sparx
+# catch-all and its ask endpoint never see these names.
+#
+# Every host on this port goes to NounIQ, which serves only addresses that a
+# workspace has connected and refuses the rest (403). The fixed origin
+# certificate answers for any name; Cloudflare's SSL mode Full accepts it.
+https://:8443 {
+	import tls_nouniq_custom
+	import app_headers
+	@probes path /readyz /livez
+	respond @probes 404
+	reverse_proxy nouniq.nouniq.svc.cluster.local:80 {
+		header_up X-NounIQ-Client {client_ip}
+	}
+}
+
 # ----- kanNINJA (co-tenant in the `kanninja` namespace) -----
 # kanNINJA's workloads live in their own namespace; Caddy reaches them
 # cross-namespace via ClusterIP Services (port 80 → the app's http port).

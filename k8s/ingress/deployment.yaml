@@ -57,6 +57,8 @@ spec:
               containerPort: 80
             - name: https
               containerPort: 443
+            - name: nouniq-custom
+              containerPort: 8443
           env:
             # Both default to the CLOUD values inside the Caddyfile itself, so
             # they are declared here only to be explicit about what the two
@@ -78,6 +80,11 @@ spec:
             # Synced by bootstrap.yml (components=caddy).
             - name: admin-origin-cert
               mountPath: /certs/admin
+              readOnly: true
+            # The fixed origin certificate for :8443 (tls_nouniq_custom). Written
+            # by the release before Caddy rolls.
+            - name: nouniq-custom-cert
+              mountPath: /certs/nouniq-custom
               readOnly: true
           # No CPU limit, deliberately: CPU is compressible, so a cap only
           # throttles the cold start of the one pod every hostname depends on.
@@ -121,4 +128,8 @@ spec:
         - name: admin-origin-cert
           secret:
             secretName: caddy-admin-origin
+            optional: true
+        - name: nouniq-custom-cert
+          secret:
+            secretName: caddy-nouniq-custom
             optional: true
