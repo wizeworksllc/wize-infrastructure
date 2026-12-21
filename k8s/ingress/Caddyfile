@@ -1174,3 +1174,19 @@ https://:8443 {
 		respond 404
 	}
 }
+
+# ----- AgenticPane (co-tenant in the `agenticpane` namespace) ------------------
+# The website of the desktop app: plain files from wizeworksllc/agenticpane
+# (apps/site). No API here. tls_nouniq is the shared HTTP-01 policy, so these
+# names are independent of the sparx tenant allow-list.
+{$SX_SCHEME:https}://agenticpane.com {
+	import tls_nouniq
+	import app_headers
+	reverse_proxy site.agenticpane.svc.cluster.local:80
+}
+
+{$SX_SCHEME:https}://www.agenticpane.com {
+	import tls_nouniq
+	import app_headers
+	redir https://agenticpane.com{uri} 308
+}
