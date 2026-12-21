@@ -24,9 +24,17 @@
 # NounIQ uses Cloudflare's proxy. TLS terminates at the edge, so an
 # ACME TLS-ALPN challenge cannot reach Caddy. Use HTTP-01 on port 80.
 # Keep /.well-known/acme-challenge/ reachable through Cloudflare.
+#
+# test_dir is the PRODUCTION directory on purpose. After one failed try, Caddy
+# retries against Let's Encrypt staging. The two pods share challenge answers on
+# the cert disk, but the other pod looks only under the production name. So a
+# staging answer is known to one pod, the other sends a 308, and a new name never
+# gets its certificate (agenticpane.com, 2026-12-21: 522 while Caddy started,
+# then 525 on each retry).
 (tls_nouniq) {
 	tls {
 		issuer acme {
+			test_dir https://acme-v02.api.letsencrypt.org/directory
 			disable_tlsalpn_challenge
 		}
 	}
