@@ -1151,6 +1151,7 @@ resource "cloudflare_record" "agconn_hosts" {
 #   rocketease.com      the marketing site      -> web       (rocketease namespace)
 #   www.rocketease.com  the same, by CNAME      -> (301 at Caddy)
 #   app.rocketease.com  the authenticated app   -> platform
+#   mcp.rocketease.com  the MCP server          -> platform (/api/mcp, at Caddy)
 #
 # The right-hand names are the SERVICE names Caddy proxies to, confirmed against
 # deploy/k8s/base in the RocketEase repo: `web` and `platform`. The `worker` has
@@ -1177,7 +1178,7 @@ locals {
 
   # Subdomains taking an A record straight at the ingress. The apex and `www` are
   # handled separately below because their record types differ.
-  rocketease_hosts = local.rocketease_enabled ? toset(["app"]) : toset([])
+  rocketease_hosts = local.rocketease_enabled ? toset(["app", "mcp"]) : toset([])
 }
 
 data "cloudflare_zone" "rocketease" {
