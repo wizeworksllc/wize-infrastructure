@@ -1366,6 +1366,57 @@ resource "cloudflare_record" "nouniq_www" {
   comment         = "NounIQ www: 308s to the apex at Caddy"
 }
 
+# NounIQ mail (ADR-032 in wizeworksllc/nouniq).
+#
+# SENDING: Resend sends from notifications@nouniq.com. Resend wrote these three
+# records into Cloudflare itself when the domain was verified; allow_overwrite
+# adopts them because the values match. Same newer shape as itsademo_resend:
+# `send` and `rsend` are CNAMEs into forge.rmta.net, which serve the bounce MX
+# and SPF, so the apex SPF does not need Resend. Values read from public DNS on
+# 2026-12-20.
+#
+# RECEIVING: support@nouniq.com, legal@nouniq.com and the like are groups in the
+# company's Google Workspace. smtp.google.com is Google's one MX for new setups.
+# The apex SPF names only Google, because only Google sends as nouniq.com itself.
+#
+# GOOGLE VALUES TO FILL IN: after nouniq.com is added to Google Workspace, copy
+# the verification TXT (Admin > Domains) and the DKIM TXT (Apps > Gmail >
+# Authenticate email) into the two strings below. Empty means no record.
+#
+# DMARC: adopted as it was found. Its reports go to onsecureserver.net, which
+# came with the domain registration, not from us.
+locals {
+  nouniq_google_verification = ""
+  nouniq_google_dkim         = ""
+  nouniq_mail = local.nouniq_count == 1 ? merge({
+    resend_dkim  = { name = "resend._domainkey", type = "TXT", content = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDGT6qodcKyQX0k2ondejY17l2pOadSq6hzrRX1/UMtOzH7WeW0Jy1p1xC6uNBxSt9jLeML8PzJ/n46IxSZIiG6tJE8Eg0y6UJQFj3VQ4f5NZOs0kS73iWWxTLwBt7lq43WLtlJ1OTjZEP4rN+X9XmapQnD/0waXHoHgDyruULPCQIDAQAB", priority = null }
+    resend_send  = { name = "send", type = "CNAME", content = "send.forge.rmta.net", priority = null }
+    resend_rsend = { name = "rsend", type = "CNAME", content = "rsend.forge.rmta.net", priority = null }
+    google_mx    = { name = "@", type = "MX", content = "smtp.google.com", priority = 1 }
+    spf          = { name = "@", type = "TXT", content = "v=spf1 include:_spf.google.com ~all", priority = null }
+    dmarc        = { name = "_dmarc", type = "TXT", content = "v=DMARC1; p=quarantine; adkim=r; aspf=r; rua=mailto:dmarc_rua@onsecureserver.net;", priority = null }
+    },
+    local.nouniq_google_verification == "" ? {} : {
+      google_verification = { name = "@", type = "TXT", content = local.nouniq_google_verification, priority = null }
+    },
+    local.nouniq_google_dkim == "" ? {} : {
+      google_dkim = { name = "google._domainkey", type = "TXT", content = local.nouniq_google_dkim, priority = null }
+  }) : {}
+}
+
+resource "cloudflare_record" "nouniq_mail" {
+  for_each        = local.nouniq_mail
+  zone_id         = data.cloudflare_zone.nouniq[0].id
+  name            = each.value.name
+  type            = each.value.type
+  content         = each.value.content
+  priority        = each.value.priority
+  ttl             = 1
+  proxied         = false
+  allow_overwrite = true
+  comment         = "NounIQ mail: ${each.key}"
+}
+
 # =========================================================================
 # nouniq.support: one support page per NounIQ workspace
 # =========================================================================
