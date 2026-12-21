@@ -354,7 +354,7 @@ resource "azurerm_postgresql_flexible_server" "main" {
   resource_group_name = azurerm_resource_group.main.name
 
   version    = var.postgres_version
-  sku_name   = var.postgres_sku
+  sku_name   = var.sparx_postgres_sku
   storage_mb = var.postgres_storage_mb
 
   administrator_login    = "sparx_owner"
