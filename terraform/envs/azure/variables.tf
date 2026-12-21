@@ -188,6 +188,19 @@ variable "postgres_sku" {
   default     = "B_Standard_B1ms"
 }
 
+variable "sparx_postgres_sku" {
+  description = <<-EOT
+    The sparx server only (psql-sparx-prod-cus); every other server uses postgres_sku.
+    B2s: 2 vCores / 4 GiB, about $56/mo list price in centralus, against $14 for B1ms.
+
+    On B1ms its memory reached 90 to 94% for about three minutes most days near
+    23:07 UTC, and queries took 5 to 31 s (WizeLens and Azure metrics, 2026-12).
+    Changing it restarts the server.
+  EOT
+  type        = string
+  default     = "B_Standard_B2s"
+}
+
 variable "postgres_storage_mb" {
   description = "Postgres storage. 32 GiB is the smallest tier and matches the free-offer allotment."
   type        = number
