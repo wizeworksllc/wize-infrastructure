@@ -149,4 +149,9 @@ module "dns" {
   # Companies' own addresses (NounIQ ADR-031). The Cloudflare token needs SSL and
   # Certificates: Edit and Origin Rules: Edit on nouniq.support.
   nouniq_custom_hostnames_enabled = true
+
+  # ON from the first apply. The zone is new and holds no records. Until
+  # AgenticPane's own pipeline deploys, the site answers 502, as expected
+  # (docs/adding-a-product.md, step 6). The zone's SSL mode must be Full.
+  agenticpane_dns_enabled = true
 }

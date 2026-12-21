@@ -1540,3 +1540,48 @@ resource "cloudflare_ruleset" "nouniq_support_origin" {
     }
   }
 }
+
+# =========================================================================
+# agenticpane.com: AgenticPane, a free desktop app, on the same cluster
+# =========================================================================
+# Deploys from wizeworksllc/agenticpane into its own `agenticpane` namespace.
+#
+#   agenticpane.com      website             -> site (agenticpane namespace)
+#   www.agenticpane.com  the same, by CNAME  -> (308 at Caddy)
+#
+# The zone had no records when this was written (2026-12-21).
+#
+# CERTIFICATES: explicit, by HTTP-01 (tls_nouniq in k8s/ingress/mode.caddy),
+# so these names do not need an entry in api-rest's PLATFORM_HOSTNAMES.
+locals {
+  agenticpane_count = var.cloudflare_enabled && var.agenticpane_dns_enabled ? 1 : 0
+}
+
+data "cloudflare_zone" "agenticpane" {
+  count = local.agenticpane_count
+  name  = "agenticpane.com"
+}
+
+resource "cloudflare_record" "agenticpane_root" {
+  count           = local.agenticpane_count
+  zone_id         = data.cloudflare_zone.agenticpane[0].id
+  name            = "@"
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "AgenticPane website: shared Caddy, agenticpane namespace"
+}
+
+resource "cloudflare_record" "agenticpane_www" {
+  count           = local.agenticpane_count
+  zone_id         = data.cloudflare_zone.agenticpane[0].id
+  name            = "www"
+  type            = "CNAME"
+  content         = "agenticpane.com"
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "AgenticPane www: 308s to the apex at Caddy"
+}

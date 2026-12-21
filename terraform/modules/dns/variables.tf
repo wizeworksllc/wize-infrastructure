@@ -258,6 +258,18 @@ variable "nouniq_dns_enabled" {
   default     = false
 }
 
+variable "agenticpane_dns_enabled" {
+  description = <<-EOT
+    Whether to manage the agenticpane.com zone's two records (apex and www).
+
+    Defaults OFF in the module, like every brand switch here. If the token
+    cannot see the zone, the WHOLE plan fails with zone-not-found and nothing is
+    applied. Fix the token's zone scope, or set this back to false.
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "nouniq_support_dns_enabled" {
   description = <<-EOT
     Whether to manage the nouniq.support zone's two records (apex and wildcard).
