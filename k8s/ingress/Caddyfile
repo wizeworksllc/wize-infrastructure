@@ -965,6 +965,7 @@ https://:8443 {
 #   rocketease.com      marketing site (Next.js)  -> web
 #   www.rocketease.com  301 to the apex           -> (redir)
 #   app.rocketease.com  the product               -> platform
+#   mcp.rocketease.com  the MCP server, nothing else -> platform /api/mcp
 #
 # ON-DEMAND TLS, like every other brand here, and NOT an explicit managed block:
 # this Caddy is `replicas: 1` on a `Recreate` rollout, so every boot has a
@@ -973,7 +974,7 @@ https://:8443 {
 # certificate is never obtained and Cloudflare answers 525 for that hostname
 # alone. silicaui and kanNINJA both hit this; see the note above kanninja.com.
 #
-# ALL THREE NAMES MUST ALSO BE ALLOW-LISTED in PLATFORM_HOSTNAMES
+# ALL FOUR NAMES MUST ALSO BE ALLOW-LISTED in PLATFORM_HOSTNAMES
 # (wizeworks/services/api-rest/src/routes/internal/domain-check.ts). A name
 # missing there gets 403 `unknown_host` from the ask endpoint, never receives a
 # certificate, and reads exactly like a routing bug.
@@ -1005,6 +1006,33 @@ https://:8443 {
 	import app_headers
 	reverse_proxy platform.rocketease.svc.cluster.local:80 {
 		header_up X-Forwarded-Port {http.request.port}
+	}
+}
+
+# mcp.rocketease.com — the platform's MCP server under its own name, like
+# mcp.wizelens.com. `/` and `/mcp` both land on the platform's /api/mcp (the bare
+# host is what the docs hand out; `/mcp` is the path most clients try first).
+# OAuth discovery passes through unchanged, so a client that gets a 401 can read
+# /.well-known/oauth-protected-resource and the authorization server's metadata
+# here. Every other path is a 404: this name never serves sign-in or the app.
+{$SX_SCHEME:https}://mcp.rocketease.com {
+	import tls_policy
+	import security_headers
+	@mcp path / /mcp
+	handle @mcp {
+		rewrite * /api/mcp
+		reverse_proxy platform.rocketease.svc.cluster.local:80 {
+			header_up X-Forwarded-Port {http.request.port}
+		}
+	}
+	@oauth path /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/*
+	handle @oauth {
+		reverse_proxy platform.rocketease.svc.cluster.local:80 {
+			header_up X-Forwarded-Port {http.request.port}
+		}
+	}
+	handle {
+		respond 404
 	}
 }
 
