@@ -1379,15 +1379,20 @@ resource "cloudflare_record" "nouniq_www" {
 # company's Google Workspace. smtp.google.com is Google's one MX for new setups.
 # The apex SPF names only Google, because only Google sends as nouniq.com itself.
 #
-# GOOGLE VALUES TO FILL IN: after nouniq.com is added to Google Workspace, copy
-# the verification TXT (Admin > Domains) and the DKIM TXT (Apps > Gmail >
-# Authenticate email) into the two strings below. Empty means no record.
+# Google values: the verification TXT (Admin > Domains) and the DKIM TXT
+# (Apps > Gmail > Authenticate email), copied from the records the owner added
+# by hand. Empty means no record.
+#
+# TAKE-OVER LIMIT: allow_overwrite only takes over a record when it is the ONLY
+# record of its name and type. The apex has two TXT records (SPF and the Google
+# verification), so a hand-made apex TXT must be deleted before Terraform adds
+# its own; otherwise the apply keeps failing with "didn't find an exact match".
 #
 # DMARC: adopted as it was found. Its reports go to onsecureserver.net, which
 # came with the domain registration, not from us.
 locals {
-  nouniq_google_verification = ""
-  nouniq_google_dkim         = ""
+  nouniq_google_verification = "google-site-verification=TTZ_z0j3EdvDuZYfOyAwjdUnGX4ZJkwqhu4hsrEVyiU"
+  nouniq_google_dkim         = "v=DKIM1;k=rsa;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuGVwUP8OLXMH/zUQ0nDU2MmJ2OeUSMsTQIsXro6UjaZ9gfMtRzthBBXO+FBGlGpxl7Uy6pUZDEhf+qhRF81AnoWwqkDznL8GszVLBe7vj44+NXqTeenbgbaH088CKOT2QRpq+2BNrrdCbSqFzHtILPyVQ9B5I7xV85JY2DM1+/L6WrRRjQUS5h2fgXtZSJ6FxS+OKVfJPMuovGG5gUaeP8BiA3cTjsgS9FQpx5jSPgNX4T3z3Ylopqm0I5FS3K1vs2IM/XW6m729myj/Rmj/QaitZDR/cbXVaEIkDY+RZ/2YS0hDmfZYkanl9YlJypcefd0rMGKtyTIVDKlGLMcjrQIDAQAB"
   nouniq_mail = local.nouniq_count == 1 ? merge({
     resend_dkim  = { name = "resend._domainkey", type = "TXT", content = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDGT6qodcKyQX0k2ondejY17l2pOadSq6hzrRX1/UMtOzH7WeW0Jy1p1xC6uNBxSt9jLeML8PzJ/n46IxSZIiG6tJE8Eg0y6UJQFj3VQ4f5NZOs0kS73iWWxTLwBt7lq43WLtlJ1OTjZEP4rN+X9XmapQnD/0waXHoHgDyruULPCQIDAQAB", priority = null }
     resend_send  = { name = "send", type = "CNAME", content = "send.forge.rmta.net", priority = null }
