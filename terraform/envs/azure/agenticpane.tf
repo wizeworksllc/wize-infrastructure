@@ -65,9 +65,12 @@ variable "agenticpane_vault_secrets_enabled" {
     bootstrap-azure grants it Key Vault Secrets Officer on THAT vault, and the
     `bootstrap` job runs after `infrastructure`. On in the release that creates
     the vault, every write is a 403 and `bootstrap` never runs. A deadlock.
+
+    Release 1 (PR #38) shipped 2026-12-21: the vault exists and bootstrap
+    granted the role. So this is now true.
   EOT
   type        = bool
-  default     = false
+  default     = true
 }
 
 locals {
