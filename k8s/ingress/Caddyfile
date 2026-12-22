@@ -392,8 +392,8 @@ import mode.caddy
 	reverse_proxy api-mcp.sparx-prod.svc.cluster.local:3000
 }
 
-# NounIQ owns both names. They are independent of the Sparx tenant allow-list.
-# Roll with a warm backend for the first ACME challenge on both names.
+# NounIQ owns these names. They are independent of the Sparx tenant allow-list.
+# Roll with a warm backend for the first ACME challenge on each name.
 {$SX_SCHEME:https}://nouniq.com {
 	import tls_nouniq
 	import app_headers
@@ -408,6 +408,24 @@ import mode.caddy
 	import tls_nouniq
 	import app_headers
 	redir https://nouniq.com{uri} 308
+}
+
+# mcp.nouniq.com: the address where AI agents connect to NounIQ (ADR-038 in
+# wizeworksllc/nouniq). `/` and `/mcp` are the same endpoint. The two metadata
+# paths tell an agent where to sign in, and that is on nouniq.com. Every other
+# path is a 404 here, and NounIQ refuses it too.
+{$SX_SCHEME:https}://mcp.nouniq.com {
+	import tls_nouniq
+	import security_headers
+	@agents path / /mcp /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/*
+	handle @agents {
+		reverse_proxy nouniq.nouniq.svc.cluster.local:80 {
+			header_up X-NounIQ-Client {client_ip}
+		}
+	}
+	handle {
+		respond 404
+	}
 }
 
 # nouniq.support: the support page of each NounIQ workspace, at <slug>.nouniq.support.

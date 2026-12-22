@@ -1328,6 +1328,7 @@ resource "cloudflare_record" "itsademo_resend" {
 #
 #   nouniq.com      website and app          -> nouniq (nouniq namespace)
 #   www.nouniq.com  the same, by CNAME       -> (308 at Caddy)
+#   mcp.nouniq.com  the MCP server for agents -> nouniq (only `/`, `/mcp`, metadata)
 #
 # Both records existed before this. `allow_overwrite` adopts a record of the
 # same name AND TYPE; it will not turn an A into a CNAME (see agconn_www).
@@ -1365,6 +1366,18 @@ resource "cloudflare_record" "nouniq_www" {
   proxied         = true
   allow_overwrite = true
   comment         = "NounIQ www: 308s to the apex at Caddy"
+}
+
+resource "cloudflare_record" "nouniq_mcp" {
+  count           = local.nouniq_count
+  zone_id         = data.cloudflare_zone.nouniq[0].id
+  name            = "mcp"
+  type            = "A"
+  content         = var.ingress_ip
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "NounIQ MCP: AI agents connect here"
 }
 
 # NounIQ mail (ADR-032 in wizeworksllc/nouniq).
