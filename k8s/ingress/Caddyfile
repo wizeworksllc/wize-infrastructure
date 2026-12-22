@@ -1194,9 +1194,13 @@ https://:8443 {
 }
 
 # ----- AgenticPane (co-tenant in the `agenticpane` namespace) ------------------
-# The website of the desktop app: plain files from wizeworksllc/agenticpane
-# (apps/site). No API here. tls_nouniq is the shared HTTP-01 policy, so these
-# names are independent of the sparx tenant allow-list.
+# agenticpane.com is the website: plain files from wizeworksllc/agenticpane
+# (apps/site). app.agenticpane.com is the cloud from wizeworksllc/agenticpane-app
+# (apps/cloud): accounts, the web app, and the relay. The relay is WebSockets
+# (/relay/*), which reverse_proxy passes as is. The cloud sets its own
+# Content-Security-Policy and X-Frame-Options DENY; app_headers sets only the
+# ones it leaves out. tls_nouniq is the shared HTTP-01 policy, so these names
+# are independent of the sparx tenant allow-list.
 {$SX_SCHEME:https}://agenticpane.com {
 	import tls_nouniq
 	import app_headers
@@ -1207,4 +1211,10 @@ https://:8443 {
 	import tls_nouniq
 	import app_headers
 	redir https://agenticpane.com{uri} 308
+}
+
+{$SX_SCHEME:https}://app.agenticpane.com {
+	import tls_nouniq
+	import app_headers
+	reverse_proxy cloud.agenticpane.svc.cluster.local:80
 }

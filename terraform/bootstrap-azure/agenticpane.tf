@@ -1,11 +1,18 @@
 # ---------------------------------------------------------------------------
-# AgenticPane's CI identity: the Azure principal wizeworksllc/agenticpane's
-# GitHub Actions assume to deploy the website agenticpane.com. Shape copied
-# from nouniq.tf.
+# AgenticPane's CI identities. TWO, one per repository, on purpose:
 #
-# The site is plain files: no database, no vault, no secrets. So this identity
-# gets one right, credentials for the cluster, and there is no
-# terraform/envs/azure/agenticpane.tf. Images come from GHCR, public.
+#   gha-agenticpane-prod        wizeworksllc/agenticpane (PUBLIC): the website.
+#                               Cluster credentials only. No vault.
+#   gha-agenticpane-cloud-prod  wizeworksllc/agenticpane-app (PRIVATE): the
+#                               cloud (accounts and relay). Reads its own vault.
+#
+# A public repository gets the narrowest identity: if its workflow is ever
+# abused, it can reach no account data. Shape copied from nouniq.tf and
+# itsademo.tf. The cloud's vault and database are in
+# terraform/envs/azure/agenticpane.tf.
+#
+# The site is plain files: no database, no vault, no secrets. Its images come
+# from GHCR, public.
 #
 # THE REPOSITORY IS PUBLIC. Only the `production` GitHub Environment is trusted,
 # and that environment must accept `main` alone. A pull request from a fork
@@ -89,5 +96,128 @@ output "agenticpane_github_setup" {
     "gh variable set AZURE_CLIENT_ID       -R ${var.agenticpane_github_repository} -b '${azuread_application.agenticpane_gha[0].client_id}'",
     "gh variable set AZURE_TENANT_ID       -R ${var.agenticpane_github_repository} -b '${data.azurerm_client_config.current.tenant_id}'",
     "gh variable set AZURE_SUBSCRIPTION_ID -R ${var.agenticpane_github_repository} -b '${var.subscription_id}'",
+  ] : []
+}
+
+# ---------------------------------------------------------------------------
+# The cloud: wizeworksllc/agenticpane-app (PRIVATE). Created 2026-12-21.
+#
+# It can READ its own vault (never write) and get credentials for the cluster.
+# Its images are private on GHCR; the cluster pulls them with GHCR-PULL-USER and
+# GHCR-PULL-TOKEN from the vault, so no registry role is needed here.
+#
+# The vault is created by envs/azure, which the release applies first, so the
+# data source below finds it in the same release.
+# ---------------------------------------------------------------------------
+
+variable "agenticpane_cloud_enabled" {
+  description = <<-EOT
+    Master switch for the cloud's release identity and its vault grants.
+    Independent of the switch of the same name in terraform/envs/azure.
+  EOT
+  type        = bool
+  default     = true
+}
+
+variable "agenticpane_cloud_github_repository" {
+  description = "`owner/repo` whose Actions runs may assume the cloud's Azure identity. Private, default branch main."
+  type        = string
+  default     = "wizeworksllc/agenticpane-app"
+}
+
+variable "agenticpane_cloud_github_subject_prefix" {
+  description = <<-EOT
+    The literal prefix of the OIDC `sub` claim, READ BACK from GitHub on
+    2026-12-21 rather than assembled:
+        gh api repos/wizeworksllc/agenticpane-app/actions/oidc/customization/sub
+    Entra matches byte for byte; on a mismatch it reports only AADSTS700213.
+  EOT
+  type        = string
+  default     = "repo:wizeworksllc@350084568/agenticpane-app@1505526265"
+
+  validation {
+    condition     = can(regex("^repo:[^:@]+@[0-9]+/[^:@]+@[0-9]+$", var.agenticpane_cloud_github_subject_prefix))
+    error_message = "agenticpane_cloud_github_subject_prefix must be the value GitHub gives, with both numeric ids and no trailing colon."
+  }
+}
+
+variable "agenticpane_key_vault_name" {
+  description = "The vault terraform/envs/azure/agenticpane.tf creates. Named, not referenced: different state. Keep in step."
+  type        = string
+  default     = "kv-agenticpane-prod-cus"
+}
+
+locals {
+  agenticpane_cloud_count = var.agenticpane_cloud_enabled ? 1 : 0
+  agenticpane_rg          = "rg-${var.workload}-${var.environment}-${local.loc}"
+}
+
+data "azurerm_key_vault" "agenticpane" {
+  count               = local.agenticpane_cloud_count
+  name                = var.agenticpane_key_vault_name
+  resource_group_name = local.agenticpane_rg
+}
+
+resource "azuread_application" "agenticpane_cloud_gha" {
+  count        = local.agenticpane_cloud_count
+  display_name = "gha-agenticpane-cloud-prod"
+  owners       = local.app_owners
+}
+
+resource "azuread_service_principal" "agenticpane_cloud_gha" {
+  count     = local.agenticpane_cloud_count
+  client_id = azuread_application.agenticpane_cloud_gha[0].client_id
+  owners    = local.app_owners
+}
+
+# Only the `production` GitHub Environment, which must accept `main` alone.
+resource "azuread_application_federated_identity_credential" "agenticpane_cloud_environment" {
+  count = local.agenticpane_cloud_count
+
+  application_id = azuread_application.agenticpane_cloud_gha[0].id
+  display_name   = "github-environment-${var.agenticpane_github_environment}"
+  description    = "Jobs bound to the `${var.agenticpane_github_environment}` GitHub Environment in ${var.agenticpane_cloud_github_repository}."
+  audiences      = ["api://AzureADTokenExchange"]
+  issuer         = "https://token.actions.githubusercontent.com"
+  subject        = "${var.agenticpane_cloud_github_subject_prefix}:environment:${var.agenticpane_github_environment}"
+}
+
+resource "azurerm_role_assignment" "agenticpane_cloud_gha_kv" {
+  count                = local.agenticpane_cloud_count
+  scope                = data.azurerm_key_vault.agenticpane[0].id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azuread_service_principal.agenticpane_cloud_gha[0].object_id
+}
+
+resource "azurerm_role_assignment" "agenticpane_cloud_gha_aks" {
+  count                = local.agenticpane_cloud_count
+  scope                = "/subscriptions/${var.subscription_id}/resourceGroups/${local.agenticpane_rg}/providers/Microsoft.ContainerService/managedClusters/aks-${local.suffix}"
+  role_definition_name = "Azure Kubernetes Service Cluster User Role"
+  principal_id         = azuread_service_principal.agenticpane_cloud_gha[0].object_id
+}
+
+# A person loads RESEND-API-KEY and the GHCR pull token.
+resource "azurerm_role_assignment" "agenticpane_operator_kv" {
+  count                = local.agenticpane_cloud_count
+  scope                = data.azurerm_key_vault.agenticpane[0].id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = var.operator_object_id
+}
+
+# Lets the release write the generated secrets (agenticpane_vault_secrets_enabled).
+resource "azurerm_role_assignment" "agenticpane_infra_kv" {
+  count                = local.agenticpane_cloud_count
+  scope                = data.azurerm_key_vault.agenticpane[0].id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = azuread_service_principal.infra.object_id
+}
+
+output "agenticpane_cloud_github_setup" {
+  description = "Repository VARIABLES (public identifiers, not secrets) to set on wizeworksllc/agenticpane-app."
+  value = var.agenticpane_cloud_enabled ? [
+    "gh variable set AZURE_CLIENT_ID       -R ${var.agenticpane_cloud_github_repository} -b '${azuread_application.agenticpane_cloud_gha[0].client_id}'",
+    "gh variable set AZURE_TENANT_ID       -R ${var.agenticpane_cloud_github_repository} -b '${data.azurerm_client_config.current.tenant_id}'",
+    "gh variable set AZURE_SUBSCRIPTION_ID -R ${var.agenticpane_cloud_github_repository} -b '${var.subscription_id}'",
+    "gh variable set AZURE_KEY_VAULT_NAME  -R ${var.agenticpane_cloud_github_repository} -b '${var.agenticpane_key_vault_name}'",
   ] : []
 }

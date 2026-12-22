@@ -1561,6 +1561,8 @@ resource "cloudflare_ruleset" "nouniq_support_origin" {
 #
 #   agenticpane.com      website             -> site (agenticpane namespace)
 #   www.agenticpane.com  the same, by CNAME  -> (308 at Caddy)
+#   app.agenticpane.com  accounts and relay  -> cloud (agenticpane namespace),
+#                        from wizeworksllc/agenticpane-app (added 2026-12-21)
 #
 # The zone had no records when this was written (2026-12-21).
 #
@@ -1597,4 +1599,18 @@ resource "cloudflare_record" "agenticpane_www" {
   proxied         = true
   allow_overwrite = true
   comment         = "AgenticPane www: 308s to the apex at Caddy"
+}
+
+# Proxied like the apex. Cloudflare passes WebSockets, and the relay pings every
+# 25 seconds, well inside Cloudflare's 100-second idle limit.
+resource "cloudflare_record" "agenticpane_app" {
+  count           = local.agenticpane_count
+  zone_id         = data.cloudflare_zone.agenticpane[0].id
+  name            = "app"
+  type            = "CNAME"
+  content         = "agenticpane.com"
+  ttl             = 1
+  proxied         = true
+  allow_overwrite = true
+  comment         = "AgenticPane cloud: accounts and relay, agenticpane namespace"
 }
