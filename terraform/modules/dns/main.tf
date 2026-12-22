@@ -1614,3 +1614,28 @@ resource "cloudflare_record" "agenticpane_app" {
   allow_overwrite = true
   comment         = "AgenticPane cloud: accounts and relay, agenticpane namespace"
 }
+
+# Resend sends the cloud's mail (confirm your email, reset your password) from
+# noreply@agenticpane.com. Brandon added these by hand when he made the Resend
+# domain (2026-12-21); allow_overwrite adopts them, as the values match. This is
+# Resend's newer shape: send and rsend are CNAMEs to Resend's own hosts, so the
+# bounce MX and the SPF record live there, not here.
+locals {
+  agenticpane_resend = local.agenticpane_count == 1 ? {
+    dkim  = { name = "resend._domainkey", type = "TXT", content = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCyBIDX+Y05daOx0cY3bQa74c8gP2o1fEPyNs+71PkDWdq7zM3TN+CEn81QFEvkOuRhrJvPetXMxRUcp8ml5zcTL9w5v/hzrfmPXEludBQTXvgoOlDKOeQ4SThofsQXOdabkUlVr+tTmryxpW/1ljrxELS6jbo9lWDQBg+sC98EtQIDAQAB" }
+    send  = { name = "send", type = "CNAME", content = "send.forge.rmta.net" }
+    rsend = { name = "rsend", type = "CNAME", content = "rsend.forge.rmta.net" }
+  } : {}
+}
+
+resource "cloudflare_record" "agenticpane_resend" {
+  for_each        = local.agenticpane_resend
+  zone_id         = data.cloudflare_zone.agenticpane[0].id
+  name            = each.value.name
+  type            = each.value.type
+  content         = each.value.content
+  ttl             = 1
+  proxied         = false
+  allow_overwrite = true
+  comment         = "Resend agenticpane.com/${each.key}"
+}
