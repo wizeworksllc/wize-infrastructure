@@ -25,8 +25,8 @@
 # WHAT IS DELIBERATELY ABSENT:
 #   azure.extensions   No CREATE EXTENSION anywhere (Better Auth's tables and
 #                      apps/cloud/src/db.ts, checked 2026-12-21).
-#   storage account    Nothing to store: the relay passes encrypted bytes and
-#                      keeps none.
+#   storage for chat   The relay passes encrypted bytes and keeps none. The
+#                      one storage account below holds only the installers.
 #   registry           Images come from GHCR (private), pulled with a token
 #                      that a person loads into this vault.
 #
@@ -216,6 +216,10 @@ locals {
       value = random_id.agenticpane_auth_secret[0].hex
       type  = "key material; ROTATING THIS SIGNS EVERY PERSON OUT"
     }
+    "DOWNLOADS-ACCOUNT-KEY" = {
+      value = azurerm_storage_account.agenticpane_downloads[0].primary_access_key
+      type  = "key; signs the short download links of stagenticpaneprodcus. Rotate the key in Azure, then release and redeploy the cloud"
+    }
   } : {}
 }
 
@@ -231,4 +235,82 @@ resource "azurerm_key_vault_secret" "agenticpane" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+# ---------------------------------------------------------------------------
+# Downloads: the desktop installers, for signed-in people only. Added 2026-12-23.
+#
+#   release workflow (wizeworksllc/agenticpane-app, environment `release`)
+#     uploads windows/<version>-<run>/AgenticPane-Setup-<version>.exe and then
+#     windows/latest.json, with its own identity (Storage Blob Data
+#     Contributor on the container, terraform/bootstrap-azure/agenticpane.tf).
+#   cloud (app.agenticpane.com)
+#     signs a link of a few minutes for a person who may download, and the
+#     browser fetches the file from storage. The cloud pod never talks to
+#     storage: its NetworkPolicy allows no such egress, and needs none, because
+#     signing a link is arithmetic with DOWNLOADS-ACCOUNT-KEY.
+#
+# PRIVATE container. Nothing here is readable without a signed link.
+#
+# The CORS rule lets the page at app.agenticpane.com read latest.json (with a
+# signed link) to show the version. Without it the button shows no version.
+#
+# Cost: a few cents a month (Standard LRS, a few 130 MB files).
+# ---------------------------------------------------------------------------
+variable "agenticpane_downloads_origins" {
+  description = "Pages that may read latest.json with a signed link."
+  type        = list(string)
+  default     = ["https://app.agenticpane.com"]
+}
+
+resource "azurerm_storage_account" "agenticpane_downloads" {
+  count = local.agenticpane_count
+
+  # Lowercase letters and digits only, globally unique. "stagenticpaneprodcus" = 20.
+  name                     = "stagenticpane${var.environment}${local.loc}"
+  resource_group_name      = azurerm_resource_group.main.name
+  location                 = azurerm_resource_group.main.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
+  account_kind             = "StorageV2"
+  access_tier              = "Hot"
+  tags                     = local.agenticpane_tags
+
+  min_tls_version                 = "TLS1_2"
+  https_traffic_only_enabled      = true
+  allow_nested_items_to_be_public = false
+  # The cloud signs its links with the account key. The release uploads with
+  # its Entra identity, never with the key.
+  shared_access_key_enabled = true
+
+  blob_properties {
+    # An overwritten or deleted installer comes back for 7 days.
+    versioning_enabled = true
+    delete_retention_policy {
+      days = 7
+    }
+
+    cors_rule {
+      allowed_origins    = var.agenticpane_downloads_origins
+      allowed_methods    = ["GET", "HEAD"]
+      allowed_headers    = ["*"]
+      exposed_headers    = ["etag", "content-length"]
+      max_age_in_seconds = 3600
+    }
+  }
+}
+
+resource "azurerm_storage_container" "agenticpane_downloads" {
+  count                 = local.agenticpane_count
+  name                  = "downloads"
+  storage_account_id    = azurerm_storage_account.agenticpane_downloads[0].id
+  container_access_type = "private"
+}
+
+output "agenticpane_downloads" {
+  description = "Where the release uploads installers. Public names, not secrets."
+  value = var.agenticpane_cloud_enabled ? {
+    account   = azurerm_storage_account.agenticpane_downloads[0].name
+    container = azurerm_storage_container.agenticpane_downloads[0].name
+  } : null
 }

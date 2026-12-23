@@ -284,3 +284,15 @@ output "agenticpane_sign_setup" {
     object_id = azuread_service_principal.agenticpane_sign_gha[0].object_id
   } : null
 }
+
+# Lets the `release` workflow upload installers to the private `downloads`
+# container (terraform/envs/azure/agenticpane.tf, "Downloads"). Only that
+# container: it cannot read the vault, the database or anything else.
+# The scope is written out, not looked up, so a pull request plans before the
+# container exists.
+resource "azurerm_role_assignment" "agenticpane_sign_downloads" {
+  count                = local.agenticpane_sign_count
+  scope                = "/subscriptions/${var.subscription_id}/resourceGroups/${local.agenticpane_rg}/providers/Microsoft.Storage/storageAccounts/stagenticpane${var.environment}${local.loc}/blobServices/default/containers/downloads"
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azuread_service_principal.agenticpane_sign_gha[0].object_id
+}
