@@ -221,3 +221,66 @@ output "agenticpane_cloud_github_setup" {
     "gh variable set AZURE_KEY_VAULT_NAME  -R ${var.agenticpane_cloud_github_repository} -b '${var.agenticpane_key_vault_name}'",
   ] : []
 }
+
+# ---------------------------------------------------------------------------
+# Signing: the Windows installer of the desktop app, built in
+# wizeworksllc/agenticpane-app (PUBLIC since 2026-12-22) by its `release`
+# workflow. Added 2026-12-22.
+#
+# Its own identity, so a signing job holds no vault or cluster rights, and the
+# cloud's deploy job holds no signing rights. Only the `release` GitHub
+# Environment can assume it, and that environment must accept `main` alone, so
+# a pull request from a fork cannot sign anything.
+#
+# It has NO role from this file. Its one role, "Artifact Signing Certificate
+# Profile Signer" on the `wizeworks` certificate profile, is granted by a person
+# (terraform/envs/azure/codesigning.tf, step 3): the role is not in
+# local.bootstrap_roles. So the workflow logs in with allow-no-subscriptions.
+# ---------------------------------------------------------------------------
+
+variable "agenticpane_sign_enabled" {
+  description = "Master switch for the identity that signs the AgenticPane desktop installer."
+  type        = bool
+  default     = true
+}
+
+variable "agenticpane_sign_github_environment" {
+  description = "GitHub Environment the signing job binds to. Must match the release workflow's `environment:`."
+  type        = string
+  default     = "release"
+}
+
+locals {
+  agenticpane_sign_count = var.agenticpane_sign_enabled ? 1 : 0
+}
+
+resource "azuread_application" "agenticpane_sign_gha" {
+  count        = local.agenticpane_sign_count
+  display_name = "gha-agenticpane-sign-prod"
+  owners       = local.app_owners
+}
+
+resource "azuread_service_principal" "agenticpane_sign_gha" {
+  count     = local.agenticpane_sign_count
+  client_id = azuread_application.agenticpane_sign_gha[0].client_id
+  owners    = local.app_owners
+}
+
+resource "azuread_application_federated_identity_credential" "agenticpane_sign_environment" {
+  count = local.agenticpane_sign_count
+
+  application_id = azuread_application.agenticpane_sign_gha[0].id
+  display_name   = "github-environment-${var.agenticpane_sign_github_environment}"
+  description    = "Jobs bound to the `${var.agenticpane_sign_github_environment}` GitHub Environment in ${var.agenticpane_cloud_github_repository}."
+  audiences      = ["api://AzureADTokenExchange"]
+  issuer         = "https://token.actions.githubusercontent.com"
+  subject        = "${var.agenticpane_cloud_github_subject_prefix}:environment:${var.agenticpane_sign_github_environment}"
+}
+
+output "agenticpane_sign_setup" {
+  description = "The signing identity, for the role grant in codesigning.tf step 3 and the SIGN_CLIENT_ID variable on wizeworksllc/agenticpane-app."
+  value = var.agenticpane_sign_enabled ? {
+    client_id = azuread_application.agenticpane_sign_gha[0].client_id
+    object_id = azuread_service_principal.agenticpane_sign_gha[0].object_id
+  } : null
+}
